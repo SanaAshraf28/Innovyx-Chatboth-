@@ -49,6 +49,9 @@ Student question
 ```
 Teaching Chatbot/
 ├── .env                        # API keys and config (never commit this)
+├── .env.example                # Template — copy to .env and fill in values
+├── pyproject.toml              # Python project metadata and dependencies (uv)
+├── uv.lock                     # Pinned dependency versions (commit this)
 ├── Files/                      # Drop PDFs here to be ingested on next startup
 │
 ├── backend/
@@ -58,9 +61,7 @@ Teaching Chatbot/
 │   ├── store.py                # Firestore read/write for chat history
 │   ├── auth.py                 # FastAPI dependency: verifies Firebase ID tokens
 │   ├── firebase_admin_setup.py # Initialises Firebase Admin SDK on startup
-│   ├── firebase-service-account.json  # Firebase service account (never commit)
-│   ├── requirements.txt        # Python dependencies
-│   └── .ingested.json          # Tracks which PDFs have already been ingested
+│   └── firebase-service-account.json  # Firebase service account (never commit)
 │
 └── frontend/
     ├── vite.config.js          # Vite config + proxy rules to backend
@@ -82,8 +83,10 @@ Teaching Chatbot/
 
 ## Prerequisites
 
-Before setting up locally you need accounts and credentials for:
+Before setting up locally you need:
 
+- **uv** — Python package manager ([astral.sh/uv](https://docs.astral.sh/uv/))
+- **Node.js 18+** — for the frontend
 - **OpenAI** — API key with access to `text-embedding-3-small` and `gpt-4o`
 - **Pinecone** — A free account with an index created (dimension: `512`, metric: `cosine`)
 - **Firebase** — A project with Authentication (Email/Password) and Firestore enabled, plus a downloaded service account JSON
@@ -99,15 +102,23 @@ git clone <repo-url>
 cd "Teaching Chatbot"
 ```
 
-### 2. Configure environment variables
-
-Copy the template and fill in your values:
+### 2. Install uv
 
 ```bash
-cp .env.example .env   # or create .env manually
+# macOS / Linux
+brew install uv
+
+# or via the official installer
+curl -LsSf https://astral.sh/uv/install.sh | sh
 ```
 
-`.env` contents:
+### 3. Configure environment variables
+
+```bash
+cp .env.example .env
+```
+
+Open `.env` and fill in your values:
 
 ```env
 # OpenAI
@@ -122,7 +133,7 @@ PINECONE_INDEX=your-index-name
 FIREBASE_SERVICE_ACCOUNT=./backend/firebase-service-account.json
 ```
 
-### 3. Add the Firebase service account
+### 4. Add the Firebase service account
 
 Download the service account JSON from **Firebase Console → Project Settings → Service Accounts → Generate new private key** and save it as:
 
@@ -130,23 +141,19 @@ Download the service account JSON from **Firebase Console → Project Settings �
 backend/firebase-service-account.json
 ```
 
-### 4. Add learning material
+### 5. Add learning material
 
 Drop one or more PDF files into the `Files/` directory. They will be automatically ingested the first time the backend starts.
 
-### 5. Set up the Python backend
+### 6. Set up and start the backend
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
-pip install -r backend/requirements.txt
-```
+# From the project root — creates .venv and installs all dependencies
+uv sync
 
-### 6. Start the backend
-
-```bash
+# Start the backend
 cd backend
-uvicorn main:app --reload --port 8080
+uv run uvicorn main:app --reload --port 8080
 ```
 
 On first run you will see ingestion logs as the PDFs are processed and uploaded to Pinecone. Subsequent starts skip already-ingested files.
@@ -170,6 +177,23 @@ npm run dev
 ```
 
 Open **http://localhost:5173** in your browser.
+
+---
+
+## Managing Dependencies (uv)
+
+```bash
+# Add a new package
+uv add some-package
+
+# Remove a package
+uv remove some-package
+
+# Sync after pulling (e.g. a teammate added a dependency)
+uv sync
+```
+
+`uv.lock` is committed to the repo so every developer installs the exact same versions.
 
 ---
 
@@ -224,7 +248,7 @@ All authenticated endpoints expect a Firebase ID token as a `Bearer` token in th
 **`ModuleNotFoundError` on startup**
 Run uvicorn from inside the `backend/` directory, not the project root:
 ```bash
-cd backend && uvicorn main:app --reload --port 8080
+cd backend && uv run uvicorn main:app --reload --port 8080
 ```
 
 **`FIREBASE_SERVICE_ACCOUNT env var not set`**
@@ -237,4 +261,4 @@ Your Firestore database has a custom ID. Update `backend/store.py` line 8 to pas
 The Pinecone namespace may not match. Check `rag.py` and `ingest.py` — both `NAMESPACE` constants must point to the namespace that contains your vectors.
 
 **`ECONNREFUSED` in the Vite terminal**
-The backend is not running. Start it with `uvicorn main:app --reload --port 8080` from the `backend/` directory.
+The backend is not running. Start it with `uv run uvicorn main:app --reload --port 8080` from the `backend/` directory.
